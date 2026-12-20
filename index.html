@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sable - redact documents on your own device</title>
+<meta name="description" content="Sable finds personal data in a PDF with an on-device AI model, then removes it for real. Nothing is uploaded." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='7' y='9' width='18' height='4' rx='2' fill='%2360a5fa'/%3E%3Crect x='7' y='15' width='12' height='4' rx='2' fill='%2394a3b8'/%3E%3Crect x='7' y='21' width='15' height='4' rx='2' fill='%2360a5fa'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f172a"/><rect x="7" y="9" width="18" height="4" rx="2" fill="#60a5fa"/><rect x="7" y="15" width="12" height="4" rx="2" fill="#94a3b8"/><rect x="7" y="21" width="15" height="4" rx="2" fill="#60a5fa"/></svg>
+    <span class="brand-name">Sable</span>
+    <span class="brand-tag">on-device redaction</span>
+  </div>
+  <div class="topbar-right">
+    <span class="pill" id="modelPill" title="The detection model runs inside this tab">Model: not loaded</span>
+    <span class="pill pill-quiet">No upload. No server.</span>
+    <a class="ghost-link" href="#how" id="howLink">How it works</a>
+  </div>
+</header>
+
+<main>
+  <!-- ============ STAGE 1: UPLOAD ============ -->
+  <section id="stage-upload" class="stage">
+    <div class="hero">
+      <div class="hero-copy">
+        <h1>Redact a PDF without sending it anywhere.</h1>
+        <p class="lede">Sable reads the document in your browser, finds the personal data with an AI model running on your own CPU, and rebuilds the file so the hidden text is gone - not just covered by a black box.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="pickFile">Choose a PDF</button>
+          <button class="btn btn-secondary" id="loadSample">Try the sample document</button>
+        </div>
+        <p class="micro">Nothing is uploaded. There is no server to upload to. The first scan downloads a 67 MB model once, then it works offline.</p>
+      </div>
+      <div class="hero-card">
+        <div class="dropzone" id="dropzone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <strong>Drop a PDF here</strong>
+          <span>or click to browse. The file stays in this tab.</span>
+        </div>
+        <div class="hero-facts">
+          <div><b>4</b><span>detector lanes: model, patterns, checksums, dates</span></div>
+          <div><b>0</b><span>bytes sent to a server, ever</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cards">
+      <article class="card">
+        <h3>Covering text is not redaction</h3>
+        <p>Most "redaction" draws a rectangle over the words. The characters are still in the file, one copy-paste away. Sable rebuilds the page from the words you keep, so the removed values never enter the output.</p>
+      </article>
+      <article class="card">
+        <h3>On-device model, real categories</h3>
+        <p>A token-classification model fine-tuned on personal-data corpora runs through WebAssembly in this tab. It reads names, addresses and IDs in context; regex lanes catch what context cannot.</p>
+      </article>
+      <article class="card">
+        <h3>You keep the last word</h3>
+        <p>Every finding is shown with its source and confidence before anything is removed. Turn any of them off, then check the proof: Sable re-reads its own output and counts what is still recoverable.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 2: REVIEW ============ -->
+  <section id="stage-review" class="stage hidden">
+    <div class="workbench">
+      <aside class="panel panel-left">
+        <div class="doc-head">
+          <div class="doc-icon">PDF</div>
+          <div>
+            <div class="doc-name" id="docName">document.pdf</div>
+            <div class="doc-meta" id="docMeta">-</div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="scanBtn">Find personal data</button>
+
+        <div class="scan-status hidden" id="scanStatus">
+          <div class="bar"><i id="scanBar"></i></div>
+          <div class="scan-label" id="scanLabel">Loading model</div>
+        </div>
+
+        <div class="section">
+          <h4>What to remove</h4>
+          <div class="chips" id="catFilters"></div>
+        </div>
+
+        <div class="section">
+          <h4>Output</h4>
+          <label class="radio"><input type="radio" name="mode" value="rebuild" checked /> <span><b>Searchable rebuild</b><em>Text layer rebuilt from the words you keep. Redacted values are never written.</em></span></label>
+          <label class="radio"><input type="radio" name="mode" value="flatten" /> <span><b>Flatten to image</b><em>Exact visual copy of each page, no text layer at all.</em></span></label>
+          <label class="check"><input type="checkbox" id="barsToggle" checked /> Draw a black bar where a value was removed</label>
+        </div>
+
+        <div class="section">
+          <button class="btn btn-primary btn-block" id="redactBtn" disabled>Redact 0 values</button>
+          <button class="btn btn-quiet btn-block" id="resetBtn">Start over</button>
+        </div>
+      </aside>
+
+      <div class="pages" id="pages"></div>
+
+      <aside class="panel panel-right">
+        <div class="panel-head">
+          <h3>Findings</h3>
+          <span class="count" id="findingCount">0</span>
+        </div>
+        <p class="hint" id="findingsHint">Run the scan to see what Sable finds.</p>
+        <ul class="findings" id="findings"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 3: RESULT ============ -->
+  <section id="stage-result" class="stage hidden">
+    <div class="result-grid">
+      <div class="panel result-panel">
+        <h2 id="resultTitle">Redacted</h2>
+        <p class="result-sub" id="resultSub"></p>
+        <div class="verify" id="verifyBox"></div>
+        <div class="result-actions">
+          <button class="btn btn-primary" id="downloadPdf">Download redacted PDF</button>
+          <button class="btn btn-secondary" id="downloadReport">Download redaction report</button>
+          <button class="btn btn-quiet" id="backToReview">Back to review</button>
+        </div>
+        <div class="preview-wrap"><canvas id="resultCanvas"></canvas></div>
+      </div>
+      <div class="panel report-panel">
+        <h3>Redaction report</h3>
+        <p class="hint">Recorded for audit. Values are masked here too - the report never becomes a second copy of the data you removed.</p>
+        <table class="report" id="reportTable"><thead><tr><th>Category</th><th>Type</th><th>Value (masked)</th><th>Page</th><th>Source</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section id="stage-how" class="stage hidden">
+    <div class="panel how">
+      <h2>How Sable works</h2>
+      <ol class="howlist">
+        <li><b>Extract.</b> pdf.js walks each page's content stream and gives every word a position on the page.</li>
+        <li><b>Detect.</b> The words are joined into reading-order text and passed through a token-classification model (DistilBERT fine-tuned on personal-data corpora) running in WebAssembly. In parallel, four deterministic lanes run: pattern matching (emails, phones, IBAN), checksum validation (card numbers, Luhn), regional ID formats (Aadhaar, PAN, IFSC) and date-of-birth shapes. Every span is mapped back to the words it covers, so a finding is always a rectangle on a real page.</li>
+        <li><b>Review.</b> Nothing is removed automatically. Each finding shows its category, its detector and its confidence, and you can drop any of them.</li>
+        <li><b>Rebuild.</b> In searchable mode Sable writes a new PDF containing only the words you kept, at their original coordinates. The redacted strings are never written to the output, so there is no text left to copy. Flatten mode rasterises each page instead.</li>
+        <li><b>Verify.</b> Sable re-opens its own output, extracts the text and checks every removed value against it. The count it reports is measured, not claimed.</li>
+      </ol>
+      <h3>What Sable does not do</h3>
+      <ul class="limits">
+        <li>The model is English-only and trained on personal-data text; it can miss a name inside unusual formatting. The pattern lanes cover what it misses, and the review step exists because of it.</li>
+        <li>Searchable rebuild keeps text, not graphics: images, rules and logos are dropped. Use flatten mode when the page has to look identical.</li>
+        <li>Redaction cannot fix a document that was already leaked. Sable works on the copy you are about to share.</li>
+      </ul>
+      <h3>Why it runs locally</h3>
+      <p class="hint">A redaction tool is asked to handle the most sensitive page a person owns: an offer letter, a medical note, a bank statement. Uploading that to someone else's server to clean it is the exact risk you are trying to remove. So the model ships to the browser, the inference runs in the tab, and the file never leaves the device.</p>
+      <button class="btn btn-secondary" id="howBack">Back</button>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Sable - built for SLAY HACKS 2026. Model: DistilBERT PII (ai4privacy v2), quantised, running locally via transformers.js and WebAssembly.</span>
+</footer>
+
+<input type="file" id="fileInput" accept="application/pdf" hidden />
+<script src="./js/vendor/pdf-lib.min.js"></script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
