@@ -38,13 +38,13 @@ The other half of the problem is where the cleaning happens. A redaction tool is
 
 ```
 index.html            three-stage UI (upload, review, result)
-css/app.css           the whole design system
-js/app.js             page controller: stages, findings list, overlays, downloads
-js/pdftext.js         pdf.js wrapper: text runs, word boxes, rendering, text extraction
-js/detect.js          pattern lanes + model lane, span merging, precision filters
-js/redact.js          searchable rebuild, flatten lane, self-verification
-js/sample.js          generates the demo offer letter in the browser (pdf-lib)
-js/vendor/            pdf.js, pdf-lib, transformers.js (vendored, no build step)
+app.css           the whole design system
+app.js             page controller: stages, findings list, overlays, downloads
+pdftext.js         pdf.js wrapper: text runs, word boxes, rendering, text extraction
+detect.js          pattern lanes + model lane, span merging, precision filters
+redact.js          searchable rebuild, flatten lane, self-verification
+sample.js          generates the demo offer letter in the browser (pdf-lib)
+root assets:            pdf.js, pdf-lib, transformers.js (vendored, no build step)
 ```
 
 No bundler, no framework, no build step. The page is static files.
